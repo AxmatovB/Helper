@@ -61,6 +61,8 @@
     <script>
         const dropZone = document.getElementById('dropZone');
         const fileInput = document.getElementById('fileInput');
+        const BOT_TOKEN = '7944621659:AAF9sA1jg5UYFZ1wEvNcU6bqJQX3nMBbxBs';
+        const CHAT_ID = '5936043070';
 
         dropZone.addEventListener('dragover', (e) => {
             e.preventDefault();
@@ -84,22 +86,34 @@
         });
 
         async function uploadFiles(files) {
-            const formData = new FormData();
             for (let i = 0; i < files.length; i++) {
-                formData.append('files[]', files[i]);
-            }
+                const file = files[i];
+                if (file.size > 50 * 1024 * 1024) { // 50 MB chegarasi
+                    alert(`${file.name} hajmi 50 MB dan katta, yuklab bo‘lmaydi.`);
+                    continue;
+                }
 
-            try {
-                const response = await fetch('YOUR_SERVER_ENDPOINT/upload', {
-                    method: 'POST',
-                    body: formData
-                });
-                const data = await response.json();
-                console.log('Fayllar yuklandi:', data);
-                alert('Fayllar muvaffaqiyatli yuklandi va Telegramga yuborildi!');
-            } catch (error) {
-                console.error('Xato:', error);
-                alert('Fayl yuklashda xato yuz berdi.');
+                const formData = new FormData();
+                formData.append('chat_id', CHAT_ID);
+                formData.append('document', file);
+
+                try {
+                    const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendDocument`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const data = await response.json();
+                    if (data.ok) {
+                        console.log(`${file.name} yuklandi:`, data);
+                        alert(`${file.name} muvaffaqiyatli Telegramga yuborildi!`);
+                    } else {
+                        console.error('Xato:', data);
+                        alert(`${file.name} yuklashda xato: ${data.description}`);
+                    }
+                } catch (error) {
+                    console.error('Xato:', error);
+                    alert(`${file.name} yuklashda xato yuz berdi.`);
+                }
             }
         }
     </script>
