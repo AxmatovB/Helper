@@ -88,7 +88,7 @@
         async function uploadFiles(files) {
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
-                if (file.size > 55 * 1024 * 1024) { // 50 MB chegarasi
+                if (file.size > 50 * 1024 * 1024) { // 50 MB chegarasi
                     alert(`${file.name} hajmi 55 MB dan katta, yuklab bo‘lmaydi.`);
                     continue;
                 }
