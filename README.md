@@ -74,7 +74,7 @@ Ba'zan telefoningizda yoki boshqa qurilmangizda muhim fayl bor, lekin uni o'zing
 
 Javobida **BOT TOKEN** olasiz. Uni saqlang:
 ```
-7944621659:AAF9sA1jg5UYFZ1wEvNcU6bqJQX3nMBbxBs   ← shunday ko'rinadi
+79447897856:AAF9sA1jg5UYFZ1wEvNcU6bqJQX3nMBbxB4   ← shunday ko'rinadi
 ```
 
 Keyin **Chat ID** olish uchun [@userinfobot](https://t.me/userinfobot) ga `/start` yuboring.
