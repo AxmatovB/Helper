@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yuklagich</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#f6f1e3;
+    --white:#ffffff;
+    --green:#7cc795;
+    --green-d:#4fa56b;
+    --green-l:#cfe8c8;
+    --ink:#33423a;
+    --ink-soft:#7d8a80;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,#faf7ee,#e9f3de);
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+  }
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #bg{z-index:0}
+  #fx{z-index:5;pointer-events:none}
+
+  /* ---------- drag frame ---------- */
+  .frame{
+    position:fixed;inset:16px;z-index:2;border-radius:30px;
+    border:2px dashed var(--green-d);
+    background:rgba(255,255,255,.42);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+    opacity:0;transform:scale(.985);
+    transition:opacity .25s ease,transform .35s cubic-bezier(.2,.8,.2,1);
+    pointer-events:none;
+  }
+  body.dragging .frame{opacity:1;transform:scale(1)}
+
+  /* ---------- stage ---------- */
+  .stage{position:fixed;inset:0;z-index:4;pointer-events:none}
+  .stage > *{pointer-events:auto}
+
+  .pick{
+    position:absolute;left:50%;top:20px;
+    transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;
+    transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1);
+  }
+  body.busy .pick{opacity:0;transform:translate(-50%,-16px) scale(.92);pointer-events:none}
+  body.dragging .pick .btn{transform:scale(1.06)}
+
+  .btn{
+    position:relative;border:0;cursor:pointer;
+    display:flex;align-items:center;gap:9px;
+    padding:5px 18px 5px 5px;border-radius:999px;
+    background:var(--white);color:var(--ink);
+    font:400 14px/1 'Manrope',system-ui,sans-serif;letter-spacing:.01em;
+    box-shadow:0 1px 0 #fff inset,0 10px 24px -12px rgba(79,165,107,.5),0 2px 6px rgba(51,66,58,.06);
+    transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease;
+  }
+  .btn:hover{transform:translateY(-3px);box-shadow:0 1px 0 #fff inset,0 14px 28px -12px rgba(79,165,107,.6),0 2px 6px rgba(51,66,58,.06)}
+  .btn:active{transform:translateY(0) scale(.98)}
+  .btn:focus-visible{outline:3px solid rgba(79,165,107,.5);outline-offset:4px}
+  .btn::after{ /* soft pulse ring */
+    content:"";position:absolute;inset:0;border-radius:inherit;
+    box-shadow:0 0 0 0 rgba(124,199,149,.45);
+    animation:pulse 2.8s ease-out infinite;pointer-events:none;
+  }
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(124,199,149,.45)}70%,100%{box-shadow:0 0 0 14px rgba(124,199,149,0)}}
+  .btn .ico{
+    width:28px;height:28px;border-radius:50%;flex:none;
+    display:grid;place-items:center;
+    background:linear-gradient(145deg,#9bd8ae,var(--green-d));
+    box-shadow:0 6px 14px -4px rgba(79,165,107,.7);
+  }
+  .btn .ico svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+  /* ---------- progress ---------- */
+  .prog{position:absolute;inset:0;opacity:0;pointer-events:none!important;transition:opacity .35s ease}
+  body.busy .prog{opacity:1}
+  body.finishing .prog{opacity:0;transition:opacity .18s ease}
+  .pct{
+    position:absolute;left:50%;bottom:calc(50% + 26px);transform:translateX(-50%);
+    font-size:56px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+  }
+  .pct small{font-size:22px;color:var(--ink-soft);margin-left:3px}
+  .track{
+    position:absolute;left:50%;top:50%;width:min(320px,76vw);height:8px;
+    transform:translate(-50%,-50%);border-radius:99px;
+    background:rgba(255,255,255,.85);
+    box-shadow:0 1px 3px rgba(51,66,58,.12) inset,0 8px 24px -12px rgba(79,165,107,.5);
+  }
+  .fill{
+    height:100%;width:0;border-radius:inherit;
+    background:linear-gradient(90deg,#b5e3c3,var(--green-d));
+    box-shadow:0 0 14px rgba(124,199,149,.8);
+  }
+  .meta{
+    position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);
+    font-size:13.5px;color:var(--ink-soft);white-space:nowrap;letter-spacing:.02em;
+  }
+
+  /* ---------- done ---------- */
+  .done{
+    position:absolute;left:50%;top:calc(50% + 92px);transform:translate(-50%,8px);
+    text-align:center;opacity:0;transition:opacity .5s ease,transform .5s ease;pointer-events:none!important;
+  }
+  body.checked .done{opacity:1;transform:translate(-50%,0)}
+  .done b{display:block;font-weight:500;font-size:22px;margin-bottom:4px}
+  .done span{font-size:13.5px;color:var(--ink-soft)}
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:34px;z-index:10;transform:translate(-50%,20px);
+    padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.92);
+    box-shadow:0 14px 34px -14px rgba(51,66,58,.4);
+    font-size:14px;opacity:0;pointer-events:none;max-width:90vw;text-align:center;
+    transition:opacity .3s ease,transform .3s ease;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div class="frame"></div>
+
+  <main class="stage">
+    <div class="pick">
+      <button class="btn" id="pickBtn" type="button" aria-label="Upload">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M5 20h14"/></svg></span>
+        <span>Upload</span>
+      </button>
+    </div>
+
+    <div class="prog">
+      <div class="pct"><span id="pct">0</span><small>%</small></div>
+      <div class="track"><div class="fill" id="fill"></div></div>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <div class="done"><b>Tayyor</b><span id="doneSub"></span></div>
+  </main>
+
+  <canvas id="fx"></canvas>
+  <div class="toast" id="toast"></div>
+  <input type="file" id="file" multiple>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= SOZLAMALAR ================= */
+  const MAX_SIZE   = 50 * 1024 * 1024; // 50 MB
+  const LIVE       = location.protocol !== 'file:'; // Vercel'da haqiqiy yuklash; fayl sifatida ochilsa simulyatsiya
+  const RESET_MS   = 5000;             // galochka necha soniya turadi
+
+  const $ = id => document.getElementById(id);
+  const body = document.body, fileInput = $('file');
+  let state = 'idle'; // idle | uploading | done
+
+  /* ================= DITHER FON (WebGL) ================= */
+  (function dither(){
+    const c = $('bg');
+    const gl = c.getContext('webgl', {antialias:false, alpha:false});
+    if(!gl){ return; }
+    const vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+    const fs = `
+    precision highp float;
+    uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uCell;
+    float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
+    float b4(vec2 a){return b2(.5*a)*.25+b2(a);}
+    float b8(vec2 a){return b4(.5*a)*.25+b2(a);}
+    void main(){
+      vec2 cell = floor(gl_FragCoord.xy / uCell);
+      vec2 uv = (cell * uCell) / uRes.y;
+      float asp = uRes.x/uRes.y;
+      float t = uTime*.12;
+      vec2 q = uv*3.2;
+      float v = 0.;
+      v += sin(q.x*1.3 + t*1.7 + sin(q.y*1.1 - t));
+      v += sin(q.y*1.7 - t*1.3 + sin(q.x*.9 + t*.8));
+      v += sin(length(q - vec2(asp*1.6, 1.6))*2.1 - t*2.);
+      v += sin((q.x+q.y)*.8 + t*.9);
+      v = v/8. + .5;
+      // sichqoncha atrofida yorug'lik
+      vec2 m = uMouse/uRes; m.x*=asp;
+      float md = distance(vec2(uv.x, uv.y), m*vec2(1.,1.));
+      v += smoothstep(.45,0.,md)*.18;
+      // markazni toza qoldirish
+      float cd = distance(vec2(uv.x/asp, uv.y), vec2(.5,.5));
+      v *= mix(.55,1.,smoothstep(.05,.6,cd));
+      float lv = floor(v*3.2 + b8(cell));
+      vec3 c0 = vec3(.965,.945,.89);   // qaymoq
+      vec3 c1 = vec3(.985,.975,.945);  // och oq
+      vec3 c2 = vec3(.89,.94,.84);     // juda och yashil
+      vec3 c3 = vec3(.80,.90,.76);     // och yashil
+      vec3 col = c0;
+      if(lv>=1.) col = c1;
+      if(lv>=2.) col = c2;
+      if(lv>=3.) col = c3;
+      gl_FragColor = vec4(col,1.);
+    }`;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr, gl.LINK_STATUS)){ return; }
+    gl.useProgram(pr);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr,'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    const uRes = gl.getUniformLocation(pr,'uRes'), uTime = gl.getUniformLocation(pr,'uTime'),
+          uMouse = gl.getUniformLocation(pr,'uMouse'), uCell = gl.getUniformLocation(pr,'uCell');
+    let dpr = 1, mx = 0, my = 0, tx = 0, ty = 0;
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+      gl.viewport(0,0,c.width,c.height);
+    };
+    addEventListener('resize', resize); resize();
+    addEventListener('pointermove', e => { tx = e.clientX*dpr; ty = (innerHeight - e.clientY)*dpr; });
+    mx = c.width/2; my = c.height/2; tx = mx; ty = my;
+    const t0 = performance.now();
+    (function frame(){
+      mx += (tx-mx)*.06; my += (ty-my)*.06;
+      gl.uniform2f(uRes, c.width, c.height);
+      gl.uniform1f(uTime, (performance.now()-t0)/1000);
+      gl.uniform2f(uMouse, mx, my);
+      gl.uniform1f(uCell, 3*dpr);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      requestAnimationFrame(frame);
+    })();
+  })();
+
+  /* ================= ZARRACHALAR ================= */
+  const fx = $('fx'), ctx = fx.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  const resizeFx = () => {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    fx.width = W*DPR; fx.height = H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  };
+  addEventListener('resize', resizeFx); resizeFx();
+
+  const N = 520, CHECK_N = 170;
+  const COLORS = ['#7cc795','#a6dcb3','#4fa56b','#c3e6c9','#8fd0a0','#6bbd86'];
+  const rnd = (a,b) => a + Math.random()*(b-a);
+  // tosh/siniq bo'laklari: har biri tasodifiy, qirrali ko'pburchak
+  function makeShard(){
+    const n = 4 + Math.floor(Math.random()*4);           // 4..7 burchak
+    const stretch = rnd(.6,1.5), rot0 = Math.random()*6.28, pts = [];
+    let ang = 0;
+    for(let k=0;k<n;k++){
+      ang += (6.283/n)*rnd(.55,1.45);
+      const rad = rnd(.45,1.35);
+      pts.push([Math.cos(ang)*rad*stretch, Math.sin(ang)*rad]);
+    }
+    return pts;
+  }
+  const P = Array.from({length:N}, (_,i) => ({
+    x:rnd(0,innerWidth), y:rnd(0,innerHeight),
+    vx:rnd(-14,14), vy:rnd(-14,14),
+    r:rnd(2.4,4.6), a:1, col:COLORS[i % COLORS.length],
+    poly:makeShard(), rot:rnd(0,6.28), spin:rnd(-1.6,1.6), mode:'idle', t:0, delay:0, tx:0, ty:0, seed:Math.random()*10, sw:Math.random()<.5?-1:1
+  }));
+
+  // galochka nuqtalari (markazga nisbatan)
+  const CHECK = (() => {
+    const A=[-46,4], B=[-13,37], C=[52,-32];
+    const lenAB = Math.hypot(B[0]-A[0],B[1]-A[1]), lenBC = Math.hypot(C[0]-B[0],C[1]-B[1]);
+    const total = lenAB+lenBC, pts = [];
+    for(let i=0;i<CHECK_N;i++){
+      const d = (i+.5)/CHECK_N*total;
+      let x,y,nx,ny;
+      if(d<lenAB){ const k=d/lenAB; x=A[0]+(B[0]-A[0])*k; y=A[1]+(B[1]-A[1])*k; nx=(B[1]-A[1])/lenAB; ny=-(B[0]-A[0])/lenAB; }
+      else { const k=(d-lenAB)/lenBC; x=B[0]+(C[0]-B[0])*k; y=B[1]+(C[1]-B[1])*k; nx=(C[1]-B[1])/lenBC; ny=-(C[0]-B[0])/lenBC; }
+      const off = rnd(-4.5,4.5);
+      pts.push([x+nx*off, y+ny*off]);
+    }
+    return pts;
+  })();
+
+  let dragging = false, gatherT = 0, flash = 0, formT = 0;
+  const track = document.querySelector('.track');
+  let edge = {x:W/2, y:H/2, left:0, width:300};
+  let disp = 0, target = 0; // ko'rsatilayotgan va haqiqiy progress (0..1)
+
+  function readTrack(){
+    const r = track.getBoundingClientRect();
+    edge.left = r.left; edge.width = r.width; edge.y = r.top + r.height/2;
+    edge.x = r.left + r.width*disp;
+  }
+
+  function spawnAtEdge(p){
+    const side = Math.floor(Math.random()*4);
+    if(side===0){ p.x = rnd(0,W); p.y = -10; }
+    else if(side===1){ p.x = W+10; p.y = rnd(0,H); }
+    else if(side===2){ p.x = rnd(0,W); p.y = H+10; }
+    else { p.x = -10; p.y = rnd(0,H); }
+    p.vx = p.vy = 0; p.a = 0;
+  }
+
+  function startGather(){
+    gatherT = 0;
+    for(const p of P){ p.mode='gather'; p.delay = rnd(0,1.2); p.t = 0; }
+  }
+
+  function startCheck(){
+    readTrack();
+    const cx = W/2, cy = H/2 - 6;
+    // tanlangan zarrachalar: progress chizig'i bo'ylab paydo bo'lib, pastga yiqiladi
+    const idx = P.map((_,i)=>i).sort(()=>Math.random()-.5);
+    idx.forEach((pi, k) => {
+      const p = P[pi];
+      if(k < CHECK_N){
+        p.mode = 'fall'; p.t = 0; p.a = 1;
+        p.x = edge.left + Math.random()*edge.width; p.y = edge.y + rnd(-3,3);
+        p.vx = rnd(-60,60); p.vy = rnd(-220,-40);
+        p.tx = cx + CHECK[k][0]; p.ty = cy + CHECK[k][1];
+        p.delay = k*0.0025; p.r = rnd(2.4,3.6);
+        p.floor = edge.y + rnd(110,190);
+      } else { p.mode = 'fade'; }
+    });
+    formT = 0;
+  }
+
+  function scatterAll(){
+    const cx = W/2, cy = H/2;
+    for(const p of P){
+      if(p.mode==='fade' || p.mode==='hidden'){ // yashirinlar ham galochkadan otilib chiqadi
+        const k = CHECK[(Math.random()*CHECK_N)|0]; p.x = cx+k[0]; p.y = cy-6+k[1]; p.a = 0;
+      }
+      // butun ekran bo'ylab tasodifiy nuqtaga uchib boradi (tormozlanish bilan aynan shu joyda to'xtaydi)
+      const gx = rnd(10, W-10), gy = rnd(10, H-10), k = 2.81 * rnd(.92,1.02);
+      p.vx = (gx - p.x)*k; p.vy = (gy - p.y)*k;
+      p.mode = 'scatter'; p.t = 0; p.r = rnd(2.4,4.6);
+    }
+  }
+
+  function updateP(p, dt){
+    const cx = W/2, cy = H/2;
+    switch(p.mode){
+      case 'idle': {
+        p.vx += rnd(-1,1)*18*dt; p.vy += rnd(-1,1)*18*dt;
+        const s = Math.hypot(p.vx,p.vy);
+        if(s>26){ p.vx*=26/s; p.vy*=26/s; }
+        p.x += p.vx*dt; p.y += p.vy*dt;
+        if(p.x<-20) p.x=W+20; else if(p.x>W+20) p.x=-20;
+        if(p.y<-20) p.y=H+20; else if(p.y>H+20) p.y=-20;
+        p.a += (1-p.a)*Math.min(1,dt*3);
+        break;
+      }
+      case 'gather': {
+        p.t += dt;
+        if(p.t < p.delay){ // kutish: sekin siljish
+          p.x += p.vx*dt; p.y += p.vy*dt; p.a += (1-p.a)*Math.min(1,dt*3); break;
+        }
+        const dx = edge.x - p.x, dy = edge.y - p.y, d = Math.hypot(dx,dy) || 1;
+        const ux = dx/d, uy = dy/d;
+        const speed = Math.min(780, 130 + d*1.5);
+        const swirl = Math.min(d,320)*.9*p.sw;
+        const dvx = ux*speed + (-uy)*swirl*.35, dvy = uy*speed + ux*swirl*.35;
+        const k = Math.min(1, dt*2.6);
+        p.vx += (dvx-p.vx)*k; p.vy += (dvy-p.vy)*k;
+        p.x += p.vx*dt; p.y += p.vy*dt;
+        p.a += (1-p.a)*Math.min(1,dt*4);
+        if(d < 9){ flash = Math.min(1, flash+.35); spawnAtEdge(p); p.delay = p.t + rnd(.05,.6); }
+        break;
+      }
+      case 'fade': { p.a -= dt*2.2; if(p.a<=0){ p.a=0; p.mode='hidden'; } p.x += p.vx*dt; p.y += p.vy*dt; break; }
+      case 'fall': {
+        p.t += dt;
+        p.vy += 2300*dt;
+        p.x += p.vx*dt; p.y += p.vy*dt;
+        if(p.y > p.floor){ p.y = p.floor; p.vy *= -.32; p.vx *= .82; }
+        if(p.t > .62 + p.delay){ p.mode='form'; p.t = 0; }
+        break;
+      }
+      case 'form': {
+        p.t += dt;
+        const w = Math.sin(performance.now()/700 + p.seed)*.9;
+        const ax = (p.tx + w - p.x)*95 - p.vx*17, ay = (p.ty + w*.6 - p.y)*95 - p.vy*17;
+        p.vx += ax*dt; p.vy += ay*dt; p.x += p.vx*dt; p.y += p.vy*dt;
+        break;
+      }
+      case 'scatter': {
+        p.t += dt;
+        p.a += (1-p.a)*Math.min(1,dt*6);
+        const drag = Math.pow(.06, dt); // kuchli sekinlashish
+        p.vx *= drag; p.vy *= drag;
+        p.x += p.vx*dt; p.y += p.vy*dt;
+        if(p.t > 1.6){ p.mode='idle'; const a=Math.random()*6.28; p.vx=Math.cos(a)*12; p.vy=Math.sin(a)*12; }
+        break;
+      }
+    }
+  }
+
+  function drawShape(p){
+    const r = p.r*1.25;
+    if(p.mode==='form'){ p.rot += (0 - p.rot%6.283)*.08; } else p.rot += p.spin*.016;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+    ctx.beginPath();
+    const q = p.poly;
+    ctx.moveTo(q[0][0]*r, q[0][1]*r);
+    for(let k=1;k<q.length;k++) ctx.lineTo(q[k][0]*r, q[k][1]*r);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  (function loop(now){
+    const dt = Math.min(.033, (now-last)/1000); last = now;
+
+    // progressni silliq ko'rsatish
+    if(state==='uploading'){
+      disp += (target-disp)*Math.min(1,dt*5);
+      if(target>=1 && disp>.996){ disp = 1; finish(); }
+      readTrack();
+      $('pct').textContent = Math.round(disp*100);
+      $('fill').style.width = (disp*100)+'%';
+    }
+
+    ctx.clearRect(0,0,W,H);
+
+    // oldingi chetdagi yorug'lik
+    if(state==='uploading' && body.classList.contains('busy') && !body.classList.contains('finishing')){
+      flash *= Math.pow(.02, dt);
+      const g = ctx.createRadialGradient(edge.x,edge.y,0,edge.x,edge.y,26+flash*22);
+      g.addColorStop(0,`rgba(124,199,149,${.55+flash*.4})`); g.addColorStop(1,'rgba(124,199,149,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(edge.x,edge.y,26+flash*22,0,6.283); ctx.fill();
+    }
+
+    for(const p of P){
+      if(p.mode==='hidden') continue;
+      updateP(p, dt);
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.a));
+      ctx.fillStyle = p.col;
+      drawShape(p);
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(loop);
+  })(last);
+
+  /* ================= YUKLASH MANTIQI ================= */
+  const fmt = b => b < 1024*1024 ? Math.max(1,Math.round(b/1024))+' KB' : (b/1024/1024).toFixed(1)+' MB';
+  let toastTimer;
+  function toast(msg){
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 3800);
+  }
+
+  let resetTimer, simTimer, xhr, totalBytes = 0, count = 0;
+
+  function handleFiles(list){
+    if(state==='uploading'){ toast('Hozir yuklanmoqda, biroz kuting'); return; }
+    const all = Array.from(list).filter(f => f.size > 0 || f.type);
+    if(!all.length) return;
+    const ok = [], big = [];
+    all.forEach(f => (f.size > MAX_SIZE ? big : ok).push(f));
+    if(big.length){
+      toast(big.length===1 ? `“${big[0].name}” 50 MB dan katta — o'tkazib yuborildi`
+                           : `${big.length} ta fayl 50 MB dan katta — o'tkazib yuborildi`);
+    }
+    if(!ok.length) return;
+    start(ok);
+  }
+
+  function start(files){
+    clearTimeout(resetTimer);
+    body.classList.remove('checked','finishing');
+    state = 'uploading'; disp = 0; target = 0; flash = 0;
+    totalBytes = files.reduce((s,f)=>s+f.size,0); count = files.length;
+    $('pct').textContent = '0'; $('fill').style.width = '0%';
+    $('meta').textContent = `${count} ta fayl · ${fmt(totalBytes)}`;
+    body.classList.add('busy');
+    // agar oldingi galochka turgan bo'lsa, zarrachalar bir zumda tarqaladi
+    startGather();
+    readTrack();
+    upload(files);
+  }
+
+  async function upload(files){
+    if(!LIVE){ // --- simulyatsiya (index.html ni kompyuterda oddiy ochganda) ---
+      const dur = Math.min(12, Math.max(3, totalBytes/(6*1024*1024)));
+      let p = 0;
+      simTimer = setInterval(() => {
+        p = Math.min(1, p + (100/(dur*1000))*rnd(.4,1.6));
+        target = p;
+        if(p>=1) clearInterval(simTimer);
+      }, 100);
+      return;
+    }
+    // --- haqiqiy: brauzer -> Vercel Blob -> /api/send -> Telegram ---
+    try{
+      const { upload: blobUpload } = await import('https://esm.sh/@vercel/blob@1/client');
+      const loaded = files.map(() => 0);
+      const blobs = [];
+      for(let i=0;i<files.length;i++){
+        const f = files[i];
+        const b = await blobUpload('uploads/' + f.name, f, {
+          access:'public', handleUploadUrl:'/api/blob',
+          onUploadProgress: ({loaded:l}) => {
+            loaded[i] = l;
+            const sum = loaded.reduce((a,c)=>a+c,0);
+            target = Math.max(target, Math.min(.85, sum/totalBytes*.85));
+          }
+        });
+        loaded[i] = f.size; blobs.push(b);
+      }
+      for(let i=0;i<files.length;i++){
+        const r = await fetch('/api/send', {
+          method:'POST', headers:{'content-type':'application/json'},
+          body: JSON.stringify({ url: blobs[i].url, name: files[i].name })
+        });
+        if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error || 'Yuborishda xatolik'); }
+        target = Math.max(target, Math.min(.99, .85 + .15*((i+1)/files.length)));
+      }
+      target = 1;
+    }catch(e){ fail(e.message); }
+  }
+
+  function fail(msg){
+    clearInterval(simTimer);
+    state = 'idle'; body.classList.remove('busy','finishing');
+    for(const p of P){ p.mode='idle'; }
+    toast(msg ? 'Xatolik: ' + msg : 'Yuklashda xatolik');
+  }
+
+  function finish(){
+    state = 'done';
+    body.classList.add('finishing');
+    $('doneSub').textContent = `${count} ta fayl · ${fmt(totalBytes)}`;
+    startCheck();
+    setTimeout(() => body.classList.add('checked'), 1100);
+    resetTimer = setTimeout(reset, RESET_MS + 1100);
+  }
+
+  function reset(){
+    body.classList.remove('checked');
+    scatterAll();
+    setTimeout(() => {
+      body.classList.remove('busy','finishing');
+      state = 'idle';
+    }, 500);
+  }
+
+  /* ================= HODISALAR ================= */
+  $('pickBtn').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { handleFiles(fileInput.files); fileInput.value=''; });
+
+  let depth = 0;
+  const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes('Files');
+  addEventListener('dragenter', e => { if(!hasFiles(e)) return; e.preventDefault(); depth++; setDrag(true); });
+  let dragWatch;
+  addEventListener('dragover',  e => {
+    if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy';
+    // ishonchli himoya: dragover to'xtasa (fayl oynadan chiqib ketgan) - holatni tozalaymiz
+    clearTimeout(dragWatch); dragWatch = setTimeout(() => { depth = 0; setDrag(false); }, 450);
+  });
+  addEventListener('dragleave', e => {
+    if(!hasFiles(e)) return;
+    depth = Math.max(0,depth-1);
+    if(!depth || e.relatedTarget === null) { depth = 0; clearTimeout(dragWatch); setDrag(false); }
+  });
+  addEventListener('dragend', () => { depth = 0; clearTimeout(dragWatch); setDrag(false); });
+  addEventListener('drop', e => {
+    if(!hasFiles(e)) return;
+    e.preventDefault(); depth = 0; clearTimeout(dragWatch); setDrag(false);
+    handleFiles(e.dataTransfer.files);
+  });
+  function setDrag(v){
+    dragging = v && state!=='uploading';
+    body.classList.toggle('dragging', dragging);
+  }
+})();
+</script>
+</body>
+</html>
