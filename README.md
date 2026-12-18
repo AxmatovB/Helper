@@ -132,6 +132,7 @@ Sinalgan versiyalar: Node.js 22.23, `@vercel/blob` 1.1.1 (`package-lock.json` da
 │   └── images/           # banner va skrinshotlar
 ├── vercel.json           # send funksiyasiga 60 soniya vaqt beradi
 ├── package.json
+├── package-lock.json     # aniq kutubxona versiyalari
 ├── .env.example          # kerakli environment o'zgaruvchilari namunasi
 └── LICENSE
 ```
