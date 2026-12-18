@@ -1,7 +1,8 @@
 // Blob'dagi faylni Telegram botga yuboradi, so'ng Blob'dan o'chiradi.
-import { del } from '@vercel/blob';
+import { del, head } from '@vercel/blob';
 
 const MAX = 50 * 1024 * 1024;
+const BLOB_HOST = '.public.blob.vercel-storage.com';
 
 let cachedChat = null;
 // TELEGRAM_CHAT_ID berilmasa: botga oxirgi marta yozgan (/start) shaxsiy chatni topadi.
@@ -17,23 +18,38 @@ async function findChatId(token) {
   return cachedChat;
 }
 
+// Fayl nomini Telegram uchun xavfsiz holatga keltiradi
+export function cleanName(name) {
+  const s = String(name || '').replace(/[\\/\r\n\t\0]/g, '_').trim().slice(0, 200);
+  return s || 'file';
+}
+
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Faqat POST' });
+  }
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return res.status(500).json({ error: 'Server sozlanmagan (TELEGRAM_BOT_TOKEN)' });
-  const chatId = process.env.TELEGRAM_CHAT_ID || await findChatId(token);
-  if (!chatId) return res.status(500).json({ error: 'Chat topilmadi. Telegramda botga /start yozing' });
 
   const { url, name } = req.body || {};
   let host = '';
   try { host = new URL(url).hostname; } catch { /* noto'g'ri url */ }
-  // Faqat o'zimizning Blob xotiramizdan olamiz (SSRF himoyasi)
-  if (!host.endsWith('.public.blob.vercel-storage.com')) return res.status(400).json({ error: 'Noto\'g\'ri manba' });
+  // 1-tekshiruv: faqat Vercel Blob manzillari (SSRF himoyasi)
+  if (!host.endsWith(BLOB_HOST)) return res.status(400).json({ error: 'Noto\'g\'ri manba' });
 
-  const filename = String(name || 'file').replace(/[\/\r\n]/g, '_').slice(0, 200);
+  // 2-tekshiruv: fayl aynan shu loyihaning Blob xotirasida bormi (boshqa store'dagi fayllar rad etiladi)
+  let meta;
+  try { meta = await head(url); } catch { return res.status(400).json({ error: 'Noto\'g\'ri manba' }); }
 
   try {
+    // Xato bo'lsa ham fayl pastdagi finally'da Blob'dan o'chiriladi
+    const chatId = process.env.TELEGRAM_CHAT_ID || await findChatId(token);
+    if (!chatId) throw Object.assign(new Error('Chat topilmadi. Telegramda botga /start yozing'), { status: 500 });
+    if (meta.size > MAX) throw new Error('Fayl 50 MB dan katta');
+    if (meta.size === 0) throw new Error('Fayl bo\'sh');
+
     const src = await fetch(url);
     if (!src.ok) throw new Error('Fayl topilmadi');
     const buf = await src.arrayBuffer();
@@ -41,7 +57,7 @@ export default async function handler(req, res) {
 
     const form = new FormData();
     form.append('chat_id', chatId);
-    form.append('document', new Blob([buf]), filename);
+    form.append('document', new Blob([buf]), cleanName(name));
 
     const tg = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, { method: 'POST', body: form });
     const data = await tg.json().catch(() => ({}));
@@ -49,7 +65,7 @@ export default async function handler(req, res) {
 
     res.status(200).json({ ok: true });
   } catch (e) {
-    res.status(502).json({ error: e.message });
+    res.status(e.status || 502).json({ error: e.message });
   } finally {
     try { await del(url); } catch { /* o'chmasa ham muhim emas */ }
   }
