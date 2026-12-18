@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yuklagich</title>
+<meta name="description" content="Faylni sahifaga tashlang — u Telegram botingizga keladi">
+<meta name="theme-color" content="#f6f1e3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%239bd8ae'/%3E%3Cstop offset='1' stop-color='%234fa56b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3Cpath d='M32 44V20M21 31l11-11 11 11' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -41,6 +44,46 @@
     pointer-events:none;
   }
   body.dragging .frame{opacity:1;transform:scale(1)}
+  .frame{display:grid;place-items:center}
+  .drop-msg{
+    display:flex;flex-direction:column;align-items:center;gap:14px;
+    font-size:26px;font-weight:300;letter-spacing:-.01em;color:var(--ink);
+    transform:translateY(8px);transition:transform .4s cubic-bezier(.2,.8,.2,1);
+  }
+  body.dragging .drop-msg{transform:translateY(0)}
+  .drop-msg .ring{
+    width:74px;height:74px;border-radius:50%;display:grid;place-items:center;
+    background:linear-gradient(145deg,#9bd8ae,var(--green-d));
+    box-shadow:0 18px 34px -14px rgba(79,165,107,.8);
+    animation:bob 1.6s ease-in-out infinite;
+  }
+  .drop-msg .ring svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .drop-msg small{font-size:14px;color:var(--ink-soft);font-weight:400;letter-spacing:.01em}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+  /* ---------- hero (bo'sh holatda markazdagi yozuv) ---------- */
+  .hero{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(460px,88vw);text-align:center;pointer-events:none!important;
+    transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1);
+  }
+  .hero::before{ /* matn ortidagi yumshoq yorug'lik */
+    content:"";position:absolute;inset:-60px -40px;z-index:-1;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(250,247,238,.92),rgba(250,247,238,0));
+  }
+  body.busy .hero,body.dragging .hero{opacity:0;transform:translate(-50%,-46%) scale(.97)}
+  .hero h1{font-weight:300;font-size:clamp(34px,6vw,48px);letter-spacing:-.03em;line-height:1.1}
+  .hero h1 b{font-weight:500;color:var(--green-d)}
+  .hero p{margin-top:12px;font-size:15px;line-height:1.6;color:var(--ink-soft)}
+  .hero .touch{display:none}
+  @media (hover:none){.hero .mouse{display:none}.hero .touch{display:inline}}
+  .chips{margin-top:18px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .chips span{
+    padding:6px 12px;border-radius:999px;font-size:12.5px;letter-spacing:.01em;
+    background:rgba(255,255,255,.75);color:var(--ink);
+    box-shadow:0 1px 0 #fff inset,0 6px 16px -10px rgba(79,165,107,.55);
+  }
+  .chips span i{font-style:normal;color:var(--green-d);margin-right:5px}
 
   /* ---------- stage ---------- */
   .stage{position:fixed;inset:0;z-index:4;pointer-events:none}
@@ -104,7 +147,9 @@
   .meta{
     position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);
     font-size:13.5px;color:var(--ink-soft);white-space:nowrap;letter-spacing:.02em;
+    max-width:min(420px,88vw);overflow:hidden;text-overflow:ellipsis;
   }
+  .meta + .meta{top:calc(50% + 50px);font-size:12.5px;opacity:.8}
 
   /* ---------- done ---------- */
   .done{
@@ -114,6 +159,7 @@
   body.checked .done{opacity:1;transform:translate(-50%,0)}
   .done b{display:block;font-weight:500;font-size:22px;margin-bottom:4px}
   .done span{font-size:13.5px;color:var(--ink-soft)}
+  .done em{display:block;margin-top:4px;font-style:normal;font-size:13px;color:#b86a52}
 
   /* ---------- toast ---------- */
   .toast{
@@ -125,13 +171,41 @@
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
   input[type=file]{display:none}
+
+  @media (max-width:520px){
+    .pct{font-size:46px}
+    .drop-msg{font-size:21px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .btn::after,.drop-msg .ring{animation:none}
+  }
 </style>
 </head>
 <body>
   <canvas id="bg"></canvas>
-  <div class="frame"></div>
+  <div class="frame">
+    <div class="drop-msg">
+      <span class="ring"><svg viewBox="0 0 24 24"><path d="M12 4v12M6.5 10.5 12 16l5.5-5.5M5 20h14"/></svg></span>
+      Qo'yib yuboring
+      <small>fayllar Telegram botingizga ketadi</small>
+    </div>
+  </div>
 
   <main class="stage">
+    <section class="hero" aria-label="Yuklagich haqida">
+      <h1>Fayl &rarr; <b>Telegram</b></h1>
+      <p>
+        <span class="mouse">Faylni sahifaning istalgan joyiga tashlang, <b>Upload</b> tugmasini bosing yoki <b>Ctrl+V</b> bilan qo'ying.</span>
+        <span class="touch">Yuqoridagi <b>Upload</b> tugmasini bosib faylni tanlang.</span>
+        U to'g'ridan-to'g'ri botingizga keladi.
+      </p>
+      <div class="chips">
+        <span><i>&#9679;</i>Bir nechta fayl</span>
+        <span><i>&#9679;</i>Har biri 50 MB gacha</span>
+        <span><i>&#9679;</i>Serverda qolmaydi</span>
+      </div>
+    </section>
+
     <div class="pick">
       <button class="btn" id="pickBtn" type="button" aria-label="Upload">
         <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M5 20h14"/></svg></span>
@@ -143,13 +217,14 @@
       <div class="pct"><span id="pct">0</span><small>%</small></div>
       <div class="track"><div class="fill" id="fill"></div></div>
       <div class="meta" id="meta"></div>
+      <div class="meta" id="meta2"></div>
     </div>
 
-    <div class="done"><b>Tayyor</b><span id="doneSub"></span></div>
+    <div class="done" role="status" aria-live="polite"><b>Tayyor</b><span id="doneSub"></span><em id="doneErr"></em></div>
   </main>
 
   <canvas id="fx"></canvas>
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="file" multiple>
 
 <script>
@@ -158,7 +233,8 @@
 
   /* ================= SOZLAMALAR ================= */
   const MAX_SIZE   = 50 * 1024 * 1024; // 50 MB
-  const LIVE       = location.protocol !== 'file:'; // Vercel'da haqiqiy yuklash; fayl sifatida ochilsa simulyatsiya
+  // Vercel'da haqiqiy yuklash; fayl sifatida ochilsa yoki manzilda ?demo bo'lsa - simulyatsiya
+  const LIVE       = location.protocol !== 'file:' && !new URLSearchParams(location.search).has('demo');
   const RESET_MS   = 5000;             // galochka necha soniya turadi
 
   const $ = id => document.getElementById(id);
@@ -254,7 +330,9 @@
   };
   addEventListener('resize', resizeFx); resizeFx();
 
-  const N = 520, CHECK_N = 170;
+  const CHECK_N = 170; // galochkani chizadigan zarrachalar
+  // zarrachalar soni ekran o'lchamiga qarab (telefonda kamroq, ekran tirband bo'lmasin)
+  const N = Math.max(CHECK_N + 30, Math.min(520, Math.round(innerWidth*innerHeight/1400)));
   const COLORS = ['#7cc795','#a6dcb3','#4fa56b','#c3e6c9','#8fd0a0','#6bbd86'];
   const rnd = (a,b) => a + Math.random()*(b-a);
   // tosh/siniq bo'laklari: har biri tasodifiy, qirrali ko'pburchak
@@ -292,7 +370,7 @@
     return pts;
   })();
 
-  let dragging = false, gatherT = 0, flash = 0, formT = 0;
+  let dragging = false, gatherT = 0, flash = 0, formT = 0, heroFade = 1;
   const track = document.querySelector('.track');
   let edge = {x:W/2, y:H/2, left:0, width:300};
   let disp = 0, target = 0; // ko'rsatilayotgan va haqiqiy progress (0..1)
@@ -442,10 +520,18 @@
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(edge.x,edge.y,26+flash*22,0,6.283); ctx.fill();
     }
 
+    // bo'sh holatda markazdagi yozuv ustida zarrachalar xiralashadi (o'qish oson bo'lsin)
+    heroFade += ((state==='idle' && !dragging ? 1 : 0) - heroFade) * Math.min(1, dt*4);
+    const hw = Math.min(300, W*.46), hh = 150;
     for(const p of P){
       if(p.mode==='hidden') continue;
       updateP(p, dt);
-      ctx.globalAlpha = Math.max(0, Math.min(1, p.a));
+      let a = p.a;
+      if(heroFade > .01){
+        const hx = (p.x - W/2)/hw, hy = (p.y - H/2)/hh, d = hx*hx + hy*hy;
+        if(d < 1) a *= 1 - heroFade*(1 - d)*(1 - d)*.92;
+      }
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
       ctx.fillStyle = p.col;
       drawShape(p);
     }
@@ -461,20 +547,25 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 3800);
   }
 
-  let resetTimer, simTimer, xhr, totalBytes = 0, count = 0;
+  let resetTimer, simTimer, totalBytes = 0, count = 0;
+  let sentCount = 0, sentBytes = 0, errors = [];
 
-  function handleFiles(list){
+  // list: FileList yoki massiv; dirs: tashlangan papkalar soni
+  function handleFiles(list, dirs = 0){
     if(state==='uploading'){ toast('Hozir yuklanmoqda, biroz kuting'); return; }
-    const all = Array.from(list).filter(f => f.size > 0 || f.type);
-    if(!all.length) return;
-    const ok = [], big = [];
-    all.forEach(f => (f.size > MAX_SIZE ? big : ok).push(f));
-    if(big.length){
-      toast(big.length===1 ? `“${big[0].name}” 50 MB dan katta — o'tkazib yuborildi`
-                           : `${big.length} ta fayl 50 MB dan katta — o'tkazib yuborildi`);
-    }
+    const ok = [], big = [], empty = [];
+    Array.from(list || []).forEach(f => (f.size > MAX_SIZE ? big : f.size === 0 ? empty : ok).push(f));
+    const notes = [];
+    if(big.length)   notes.push(big.length===1 ? `“${big[0].name}” 50 MB dan katta` : `${big.length} ta fayl 50 MB dan katta`);
+    if(empty.length) notes.push(empty.length===1 ? `“${empty[0].name}” bo'sh` : `${empty.length} ta fayl bo'sh`);
+    if(dirs)         notes.push(`papkani yuborib bo'lmaydi, avval zip qiling`);
+    if(notes.length) toast(notes.join(' · ') + (big.length || empty.length ? ' — o\'tkazib yuborildi' : ''));
     if(!ok.length) return;
     start(ok);
+  }
+
+  function showFile(i, files){
+    $('meta').textContent = files.length > 1 ? `${i+1}/${files.length} · ${files[i].name}` : files[i].name;
   }
 
   function start(files){
@@ -482,8 +573,10 @@
     body.classList.remove('checked','finishing');
     state = 'uploading'; disp = 0; target = 0; flash = 0;
     totalBytes = files.reduce((s,f)=>s+f.size,0); count = files.length;
+    sentCount = 0; sentBytes = 0; errors = [];
     $('pct').textContent = '0'; $('fill').style.width = '0%';
-    $('meta').textContent = `${count} ta fayl · ${fmt(totalBytes)}`;
+    showFile(0, files);
+    $('meta2').textContent = `${count} ta fayl · ${fmt(totalBytes)}`;
     body.classList.add('busy');
     // agar oldingi galochka turgan bo'lsa, zarrachalar bir zumda tarqaladi
     startGather();
@@ -492,43 +585,57 @@
   }
 
   async function upload(files){
-    if(!LIVE){ // --- simulyatsiya (index.html ni kompyuterda oddiy ochganda) ---
+    // har bir faylning progressdagi ulushi (hajmiga qarab)
+    const share = files.map(f => f.size / totalBytes);
+
+    if(!LIVE){ // --- simulyatsiya (index.html ni kompyuterda oddiy ochganda yoki ?demo) ---
       const dur = Math.min(12, Math.max(3, totalBytes/(6*1024*1024)));
       let p = 0;
       simTimer = setInterval(() => {
         p = Math.min(1, p + (100/(dur*1000))*rnd(.4,1.6));
         target = p;
-        if(p>=1) clearInterval(simTimer);
+        let acc = 0, i = 0;
+        while(i < files.length-1 && p > acc + share[i]){ acc += share[i]; i++; }
+        showFile(i, files);
+        if(p>=1){ clearInterval(simTimer); sentCount = count; sentBytes = totalBytes; }
       }, 100);
       return;
     }
+
     // --- haqiqiy: brauzer -> Vercel Blob -> /api/send -> Telegram ---
+    // Har bir fayl alohida: yuklanadi va darhol botga yuboriladi. Bitta fayl xato bersa, qolganlari davom etadi.
+    let blobUpload;
     try{
-      const { upload: blobUpload } = await import('https://esm.sh/@vercel/blob@1/client');
-      const loaded = files.map(() => 0);
-      const blobs = [];
-      for(let i=0;i<files.length;i++){
-        const f = files[i];
+      ({ upload: blobUpload } = await import('https://esm.sh/@vercel/blob@1/client'));
+    }catch{ fail('yuklash moduli ochilmadi, internetni tekshiring'); return; }
+
+    let base = 0;
+    for(let i=0;i<files.length;i++){
+      const f = files[i], s = share[i];
+      const cap = i === files.length-1 ? .99 : 1; // 100% faqat hammasi tugagach
+      showFile(i, files);
+      try{
         const b = await blobUpload('uploads/' + f.name, f, {
           access:'public', handleUploadUrl:'/api/blob',
-          onUploadProgress: ({loaded:l}) => {
-            loaded[i] = l;
-            const sum = loaded.reduce((a,c)=>a+c,0);
-            target = Math.max(target, Math.min(.85, sum/totalBytes*.85));
+          onUploadProgress: ({loaded}) => {
+            target = Math.max(target, Math.min(cap, base + s*.85*Math.min(1, loaded/f.size)));
           }
         });
-        loaded[i] = f.size; blobs.push(b);
-      }
-      for(let i=0;i<files.length;i++){
+        target = Math.max(target, Math.min(cap, base + s*.85));
         const r = await fetch('/api/send', {
           method:'POST', headers:{'content-type':'application/json'},
-          body: JSON.stringify({ url: blobs[i].url, name: files[i].name })
+          body: JSON.stringify({ url: b.url, name: f.name })
         });
         if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error || 'Yuborishda xatolik'); }
-        target = Math.max(target, Math.min(.99, .85 + .15*((i+1)/files.length)));
+        sentCount++; sentBytes += f.size;
+      }catch(e){
+        errors.push({ name: f.name, msg: e.message });
       }
-      target = 1;
-    }catch(e){ fail(e.message); }
+      base += s;
+      target = Math.max(target, Math.min(cap, base));
+    }
+    if(!sentCount){ fail(errors[0] && errors[0].msg); return; }
+    target = 1;
   }
 
   function fail(msg){
@@ -541,7 +648,10 @@
   function finish(){
     state = 'done';
     body.classList.add('finishing');
-    $('doneSub').textContent = `${count} ta fayl · ${fmt(totalBytes)}`;
+    $('doneSub').textContent = `${sentCount} ta fayl · ${fmt(sentBytes)} botga yuborildi`;
+    $('doneErr').textContent = errors.length
+      ? (errors.length===1 ? `“${errors[0].name}” yuborilmadi: ${errors[0].msg}` : `${errors.length} ta fayl yuborilmadi: ${errors[0].msg}`)
+      : '';
     startCheck();
     setTimeout(() => body.classList.add('checked'), 1100);
     resetTimer = setTimeout(reset, RESET_MS + 1100);
@@ -578,7 +688,25 @@
   addEventListener('drop', e => {
     if(!hasFiles(e)) return;
     e.preventDefault(); depth = 0; clearTimeout(dragWatch); setDrag(false);
-    handleFiles(e.dataTransfer.files);
+    // papkalarni ajratib olamiz (brauzer ularni hajmi noaniq "fayl" sifatida beradi)
+    const items = Array.from(e.dataTransfer.items || []);
+    if(items.length && items[0].webkitGetAsEntry){
+      const files = []; let dirs = 0;
+      items.forEach(it => {
+        if(it.kind !== 'file') return;
+        const en = it.webkitGetAsEntry();
+        if(en && en.isDirectory){ dirs++; return; }
+        const f = it.getAsFile(); if(f) files.push(f);
+      });
+      handleFiles(files, dirs);
+    } else handleFiles(e.dataTransfer.files);
+  });
+  // Ctrl+V: buferdagi fayl yoki skrinshot
+  addEventListener('paste', e => {
+    const files = Array.from((e.clipboardData && e.clipboardData.files) || []);
+    if(!files.length) return;
+    e.preventDefault();
+    handleFiles(files);
   });
   function setDrag(v){
     dragging = v && state!=='uploading';
